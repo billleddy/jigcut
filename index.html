@@ -1,0 +1,1237 @@
+<title>Piecework Puzzles</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Cut any picture into a jigsaw puzzle in your browser, play it, and send it to anyone as a single file.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500&display=swap">
+<style id="pw-style">
+/* Layout: a slim header over a working surface; the play view is a full-screen light-gray table. */
+:root{
+  --paper:#eef1ec; --surface:#f9fbf8; --ink:#17201d; --muted:#596862; --line:#cfd8d2;
+  --accent:#e3a622; --accent-ink:#1b1504; --felt:#d3d6d5; --felt-2:#b8bcbb; --table-ink:#1f2523; --good:#2e8a57; --danger:#b4412f;
+  --display:"Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body:"Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0e1412; --surface:#151d1a; --ink:#e6ece8; --muted:#93a39b; --line:#27332e;
+  --accent:#f0b53a; --accent-ink:#1b1504; --felt:#a3a7a6; --felt-2:#8b8f8e; --table-ink:#141816; --good:#4cb57b; --danger:#e07261; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0e1412; --surface:#151d1a; --ink:#e6ece8; --muted:#93a39b; --line:#27332e;
+  --accent:#f0b53a; --accent-ink:#1b1504; --felt:#a3a7a6; --felt-2:#8b8f8e; --table-ink:#141816; --good:#4cb57b; --danger:#e07261; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:16px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+img{max-width:100%}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:0}
+.small{font-size:.875rem;color:var(--muted)}
+
+/* header */
+.top{border-bottom:1px solid var(--line);background:var(--surface)}
+.top .wrap{display:flex;align-items:center;gap:16px;padding-block:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font:800 1.25rem/1 var(--display);letter-spacing:-.01em;text-decoration:none;color:var(--ink);background:none;border:0;padding:0;cursor:pointer}
+.brand svg{width:28px;height:28px}
+.nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:700;font-size:.95rem;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{border-color:var(--line)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end;padding-block:40px 28px}
+.hero h1{font:800 clamp(2rem,5vw,3.4rem)/1.02 var(--display);letter-spacing:-.025em;margin:0;text-wrap:balance}
+.hero p{margin:14px 0 0;max-width:46ch;color:var(--muted);font-size:1.05rem}
+.hero-actions{display:flex;flex-direction:column;gap:10px}
+.hero-actions .btn{justify-content:flex-start;min-height:52px;padding:0 18px;font-size:1rem}
+.hero-actions .btn span.k{margin-left:auto;font-weight:400;color:var(--muted);font-size:.85rem}
+.hero-actions .btn.primary span.k{color:var(--accent-ink);opacity:.7}
+.sect-h{display:flex;align-items:baseline;gap:12px;margin:12px 0 14px;flex-wrap:wrap}
+.sect-h h2{font:800 1.35rem/1.2 var(--display);margin:0;letter-spacing:-.01em}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;padding-bottom:48px}
+.card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;cursor:pointer;text-align:left;padding:0}
+.card:hover{border-color:var(--muted)}
+.card img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:var(--line)}
+.card .meta{padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.card .meta b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .meta span{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.tag{font:500 .7rem/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.note{border:1px dashed var(--line);border-radius:var(--r);padding:14px 16px;color:var(--muted);font-size:.9rem;grid-column:1/-1}
+
+/* create */
+.create{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;padding-block:28px 48px;align-items:start}
+.stage{position:relative;background:radial-gradient(ellipse at 50% 35%,var(--felt),var(--felt-2));border-radius:var(--r);min-height:360px;display:flex;align-items:center;justify-content:center;padding:24px;overflow:hidden}
+.stage canvas{max-width:100%;max-height:70vh;height:auto;display:block;filter:drop-shadow(0 8px 18px rgba(0,0,0,.35))}
+.dropzone{color:var(--table-ink);text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center;max-width:36ch}
+.dropzone h2{font:800 1.6rem/1.1 var(--display);margin:0;letter-spacing:-.01em}
+.dropzone p{margin:0;opacity:.8}
+.cutting{position:absolute;inset:auto 0 0 0;padding:10px 14px;color:#e9efe9;font-size:.85rem;background:rgba(0,0,0,.35)}
+.panel{display:flex;flex-direction:column;gap:18px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.field legend{font-weight:700;font-size:.9rem}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0}
+input[type=text],input[type=email],input[type=password],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+textarea{min-height:70px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-width:52px;min-height:38px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font:500 .9rem var(--mono);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.stack{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row .btn{flex:1}
+
+/* play */
+.play{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:var(--felt-2);color:#e9efe9}
+.play .overlay-msg{color:#e9efe9}
+.play-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));background:rgba(34,38,37,.92);border-bottom:1px solid rgba(0,0,0,.15)}
+.play-bar .btn{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14);color:#e9efe9;min-height:36px;padding:0 11px;font-size:.88rem}
+.play-bar .btn:hover{border-color:rgba(255,255,255,.4)}
+.play-bar .btn[aria-pressed="true"]{background:#e9efe9;color:#10201b}
+.play-bar .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.ptitle{display:flex;flex-direction:column;min-width:0;line-height:1.15;flex:1 1 140px}
+.ptitle b{font:700 1rem var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptitle span{font-size:.75rem;opacity:.7}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.stat{font:500 .85rem var(--mono);font-variant-numeric:tabular-nums;padding:0 6px;opacity:.9}
+.board{position:relative;flex:1;overflow:hidden;touch-action:none;cursor:grab;background:radial-gradient(ellipse at 50% 40%,var(--felt) 0%,var(--felt-2) 85%);user-select:none;-webkit-user-select:none}
+.board.dragging{cursor:grabbing}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+.frame{position:absolute;left:0;top:0;border-radius:2px;box-shadow:0 0 0 2px rgba(0,0,0,.22),inset 0 0 0 9999px rgba(0,0,0,.07)}
+.frame img{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;pointer-events:none;transition:opacity .3s}
+.frame.ghost img.g{opacity:.2}
+.frame img.f{transition:opacity .9s}
+.frame.done{z-index:2}
+.frame.done img.f{opacity:1}
+.piece{position:absolute;left:0;top:0;pointer-events:none}
+.piece.lift{filter:drop-shadow(0 8px 10px rgba(0,0,0,.35))}
+.piece.snap{animation:snap .28s ease-out}
+@keyframes snap{0%{filter:brightness(1.35)}100%{filter:brightness(1)}}
+.world.settle .piece{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.overlay-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.overlay-msg div{background:rgba(8,20,17,.85);padding:14px 18px;border-radius:10px;font-size:.95rem;pointer-events:auto}
+.done-card{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--surface);color:var(--ink);border-radius:14px;padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:12px;width:min(420px,calc(100% - 32px))}
+.done-card h2{font:800 1.5rem/1.1 var(--display);margin:0}
+.done-card .btn{color:var(--ink)}
+.done-card .btn.primary{color:var(--accent-ink)}
+
+/* sheets & toast */
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(5,12,10,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.sheet-card{background:var(--surface);color:var(--ink);border-radius:14px;padding:20px;width:min(440px,100%);display:flex;flex-direction:column;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.35);max-height:calc(100% - 32px);overflow:auto}
+.sheet-card h2{font:800 1.3rem/1.15 var(--display);margin:0}
+.sheet-card p{margin:0}
+.sheet-card img{border-radius:8px;aspect-ratio:3/2;object-fit:cover;width:100%}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:10px;font-size:.92rem;max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.dropcover{position:fixed;inset:0;z-index:90;background:rgba(14,40,34,.82);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font:800 1.5rem/1.2 var(--display);padding:24px;border:4px dashed var(--accent)}
+.err{color:var(--danger);font-size:.9rem}
+
+.embedded .nav-only,.embedded #pw-back{display:none!important}
+
+@media (max-width:820px){
+  .hero{grid-template-columns:1fr;gap:20px;padding-block:28px 20px}
+  .create{grid-template-columns:1fr}
+  .stage{min-height:260px;padding:14px}
+}
+@media (max-width:560px){
+  .lib{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .tools .hide-sm{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div id="pw-app">
+<header class="top nav-only">
+  <div class="wrap">
+    <button class="brand" id="pw-home-link" type="button" aria-label="Piecework home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--accent)" d="M4 9h7a3.2 3.2 0 1 1 6 0h7v7a3.2 3.2 0 1 0 0 6v7h-7a3.2 3.2 0 1 1-6 0H4v-7a3.2 3.2 0 1 0 0-6z"/></svg>
+      Piecework
+    </button>
+    <nav class="nav">
+      <button class="btn ghost" id="pw-nav-create" type="button">Make a puzzle</button>
+      <button class="btn ghost" id="pw-nav-open" type="button">Open a shared puzzle</button>
+    </nav>
+  </div>
+</header>
+
+<main id="pw-home" class="nav-only">
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Turn any picture into a jigsaw and send it to anyone.</h1>
+        <p>Pieces are cut right here in your browser. The puzzle saves as one small file that opens in any web browser, so friends can play from an email or a text without an account.</p>
+      </div>
+      <div class="hero-actions">
+        <button class="btn primary" id="pw-hero-create" type="button">Make a puzzle from a photo <span class="k">JPG, PNG, WebP</span></button>
+        <button class="btn" id="pw-hero-open" type="button">Open a puzzle someone sent you <span class="k">.html file</span></button>
+      </div>
+    </section>
+    <div class="sect-h"><h2>Library</h2><span class="small">Pick one and choose how many pieces.</span></div>
+    <div class="lib" id="pw-lib"></div>
+  </div>
+</main>
+
+<main id="pw-create" class="nav-only" hidden>
+  <div class="wrap create">
+    <div class="stage" id="pw-stage">
+      <div class="dropzone" id="pw-drop">
+        <h2>Choose a photo</h2>
+        <p>Or drop one anywhere on this page. Large photos are scaled down before cutting.</p>
+        <button class="btn primary" id="pw-pick" type="button">Choose a photo</button>
+      </div>
+      <canvas id="pw-preview" hidden aria-label="Preview of the cut puzzle"></canvas>
+      <div class="cutting mono" id="pw-cutting" hidden>Cutting pieces…</div>
+    </div>
+    <form class="panel" id="pw-create-form" autocomplete="off">
+      <div class="field">
+        <label for="pw-title">Puzzle name</label>
+        <input type="text" id="pw-title" maxlength="60" placeholder="Summer at the lake">
+      </div>
+      <fieldset class="field">
+        <legend>Pieces</legend>
+        <div class="chips" id="pw-counts"></div>
+        <span class="small mono" id="pw-grid-info">Choose a photo to see the cut.</span>
+      </fieldset>
+      <div class="row">
+        <button class="btn" type="button" id="pw-reshape" disabled>New piece shapes</button>
+        <button class="btn" type="button" id="pw-change">Change photo</button>
+      </div>
+      <div class="stack">
+        <button class="btn primary" type="button" id="pw-play-now" disabled>Play now</button>
+        <button class="btn" type="button" id="pw-save" disabled>Save puzzle file</button>
+        <span class="small" id="pw-size-info">The puzzle file is one web page. Attach it to an email or message; the person opens it in a browser to play.</span>
+      </div>
+    </form>
+  </div>
+</main>
+
+<section class="play" id="pw-play" hidden>
+  <div class="play-bar">
+    <button class="btn" type="button" id="pw-back" aria-label="Back to Piecework">← Back</button>
+    <a class="btn primary" id="pw-own" hidden target="_blank" rel="noopener">Make your own</a>
+    <div class="ptitle"><b id="pw-ptitle"></b><span id="pw-pmeta" class="mono"></span></div>
+    <div class="tools">
+      <span class="stat" id="pw-progress" title="Pieces joined">0/0</span>
+      <span class="stat" id="pw-timer" title="Time">0:00</span>
+      <button class="btn" type="button" id="pw-ghost" aria-pressed="false" title="Show a faint picture in the frame (G)">Picture</button>
+      <button class="btn" type="button" id="pw-edges" aria-pressed="false" title="Show only edge pieces (E)">Edges</button>
+      <button class="btn hide-sm" type="button" id="pw-zout" aria-label="Zoom out">−</button>
+      <button class="btn" type="button" id="pw-fit" title="Fit everything on screen (0)">Fit</button>
+      <button class="btn hide-sm" type="button" id="pw-zin" aria-label="Zoom in">+</button>
+      <button class="btn" type="button" id="pw-restart">Restart</button>
+      <button class="btn" type="button" id="pw-sound" aria-pressed="true" title="Click when a piece fits">Sound</button>
+      <button class="btn" type="button" id="pw-send-open">Send</button>
+    </div>
+  </div>
+  <div class="board" id="pw-board">
+    <div class="world" id="pw-world">
+      <div class="frame" id="pw-frame"><img class="g" id="pw-ghostimg" alt=""><img class="f" id="pw-finalimg" alt=""></div>
+    </div>
+    <div class="overlay-msg" id="pw-loading" hidden><div class="mono" id="pw-loading-t">Cutting pieces…</div></div>
+    <div class="done-card" id="pw-done" hidden role="status">
+      <h2>Finished!</h2>
+      <p class="mono" id="pw-done-t" style="margin:0"></p>
+      <div class="row">
+        <button class="btn primary" type="button" id="pw-again">Play again</button>
+        <button class="btn" type="button" id="pw-done-close">Admire it</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="sheet" id="pw-count" hidden role="dialog" aria-modal="true" aria-labelledby="pw-count-h">
+  <div class="sheet-card">
+    <img id="pw-count-img" alt="">
+    <h2 id="pw-count-h"></h2>
+    <p class="small" id="pw-count-by"></p>
+    <div class="field"><span style="font-weight:700;font-size:.9rem">Pieces</span><div class="chips" id="pw-count-chips"></div></div>
+    <div class="row">
+      <button class="btn primary" type="button" id="pw-count-go">Start puzzle</button>
+      <button class="btn" type="button" id="pw-count-close">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="pw-send" hidden role="dialog" aria-modal="true" aria-labelledby="pw-send-h">
+  <div class="sheet-card">
+    <h2 id="pw-send-h">Send this puzzle</h2>
+    <p class="small">Save the puzzle file and attach it to an email or message. It plays in a browser on computers and Android phones. iPhones can only preview attachments, so the file shows iPhone users how to open it on the Piecework website.</p>
+    <div class="stack">
+      <button class="btn primary" type="button" id="pw-send-save">Save puzzle file</button>
+      <button class="btn" type="button" id="pw-send-link" hidden>Copy library link</button>
+    </div>
+    <span class="small mono" id="pw-send-size"></span>
+    <button class="btn ghost" type="button" id="pw-send-close">Close</button>
+  </div>
+</div>
+
+<input type="file" id="pw-file-img" accept="image/*" hidden>
+<input type="file" id="pw-file-puzzle" accept=".html,.htm,.json,text/html,application/json" hidden>
+<div class="toast" id="pw-toast" hidden role="status" aria-live="polite"></div>
+<div class="dropcover" id="pw-dropcover" hidden>Drop a photo to make a puzzle,<br>or a puzzle file to play it</div>
+</div>
+
+<script id="pw-js">
+(() => {
+'use strict';
+document.documentElement.classList.add('pw-js');
+/* ---------- captured for building self-playing files ---------- */
+const PRISTINE_APP = document.getElementById('pw-app').outerHTML;
+const STYLE_TEXT = document.getElementById('pw-style').textContent;
+const JS_TEXT = document.getElementById('pw-js').textContent;
+const FONTS_LINK = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500&display=swap">';
+
+const CONFIG = {
+  api: '/api',                 // same-origin serverless API (Cloudflare Pages Functions)
+  smallBox: [1050, 720],       // image box for <=256 pieces (PHP used 700x480)
+  bigPiece: 100,               // piece size in px for >256 pieces (same as PHP)
+  jpegQuality: 0.86,
+  counts: [24, 48, 96, 150, 300, 500],
+  siteUrl: '',                 // your deployed address, e.g. 'https://piecework.example'; shown in shared files
+};
+const ON_WEB = /^https?:$/.test(location.protocol) && !/claude|anthropic/i.test(location.hostname);
+const ORIGIN = ON_WEB ? location.origin : '';
+
+const $ = id => document.getElementById(id);
+const trunc = Math.trunc;
+const tick = () => new Promise(r => setTimeout(r, 0));
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug = s => (String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'puzzle').slice(0, 40);
+const randSeed = () => (crypto.getRandomValues(new Uint32Array(1))[0] >>> 0);
+const randId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const fmtTime = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+
+let toastTimer;
+function toast(msg, ms = 3200) { const t = $('pw-toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, ms); }
+
+/* =====================================================================
+   CUTTER — a port of jigcut.php (same 40-slot edge attributes, bezier
+   edges, tab/slot polygons + ellipse tips, 1.02 tab overscale).
+   Differences: seeded RNG so a puzzle is reproducible from its seed,
+   and the image is cropped to cols*pw x rows*ph so the last row/column
+   line up exactly (the PHP version skipped the remainder pixels).
+   ===================================================================== */
+const TOP = 0, RIGHT = 1, BOTTOM = 2, LEFT = 3;
+const RIGHT_OFFSET = 4, BOTTOM_OFFSET = 5, TOP_OFFSET = 6, LEFT_OFFSET = 7;
+const TOP_HEIGHT = 8, RIGHT_HEIGHT = 9, BOTTOM_HEIGHT = 10, LEFT_HEIGHT = 11;
+const TOP_BASE_WIDTH = 12, RIGHT_BASE_WIDTH = 13, BOTTOM_BASE_WIDTH = 14, LEFT_BASE_WIDTH = 15;
+const TOP_TIP_WIDTH = 16, RIGHT_TIP_WIDTH = 17, BOTTOM_TIP_WIDTH = 18, LEFT_TIP_WIDTH = 19;
+const TOP_ANGLE = 20, RIGHT_ANGLE = 21, BOTTOM_ANGLE = 22, LEFT_ANGLE = 23;
+const TOP_C1X = 24, TOP_C1Y = 25, TOP_C2X = 26, TOP_C2Y = 27;
+const RIGHT_C1X = 28, RIGHT_C1Y = 29, RIGHT_C2X = 30, RIGHT_C2Y = 31;
+const BOTTOM_C1X = 32, BOTTOM_C1Y = 33, BOTTOM_C2X = 34, BOTTOM_C2Y = 35;
+const LEFT_C1X = 36, LEFT_C1Y = 37, LEFT_C2X = 38, LEFT_C2Y = 39;
+
+function buildGrid(rows, cols, pw, ph, seed) {
+  const rnd = mulberry32(seed);
+  const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));   // PHP rand(a,b), inclusive
+  const rf = (a, b) => a + rnd() * (b - a);
+  const ts = trunc(Math.min(pw, ph) / 4);
+  const g = [];
+  for (let i = 0; i < rows; i++) {
+    g[i] = [];
+    for (let j = 0; j < cols; j++) {
+      const p = new Array(40).fill(0);
+      p[TOP] = i === 0 ? 0 : -g[i - 1][j][BOTTOM];
+      p[LEFT] = j === 0 ? 0 : -g[i][j - 1][RIGHT];
+      p[BOTTOM] = i === rows - 1 ? 0 : ((i + j) % 2 === 0 ? 1 : -1);
+      p[RIGHT] = j === cols - 1 ? 0 : ((i + j + 1) % 2 === 0 ? 1 : -1);
+      if (p[BOTTOM] !== 0) {
+        p[BOTTOM_OFFSET] = ri(trunc(pw * 0.1), trunc(pw * 0.6));
+        p[BOTTOM_HEIGHT] = rf(0.8, 1.0); p[BOTTOM_BASE_WIDTH] = rf(0.5, 0.9);
+        p[BOTTOM_TIP_WIDTH] = rf(0.8, 1.0); p[BOTTOM_ANGLE] = rf(-20, 20);
+        for (let k = 32; k < 36; k++) p[k] = ri(trunc(-ts / 2), trunc(ts / 2));
+      }
+      if (p[RIGHT] !== 0) {
+        p[RIGHT_OFFSET] = ri(trunc(ph * 0.1), trunc(ph * 0.6));
+        p[RIGHT_HEIGHT] = rf(0.8, 1.0); p[RIGHT_BASE_WIDTH] = rf(0.5, 0.9);
+        p[RIGHT_TIP_WIDTH] = rf(0.8, 1.0); p[RIGHT_ANGLE] = rf(-20, 20);
+        for (let k = 28; k < 32; k++) p[k] = ri(trunc(-ts / 2), trunc(ts / 2));
+      }
+      if (i > 0) {
+        const u = g[i - 1][j];
+        p[TOP_OFFSET] = u[BOTTOM_OFFSET]; p[TOP_HEIGHT] = u[BOTTOM_HEIGHT]; p[TOP_BASE_WIDTH] = u[BOTTOM_BASE_WIDTH];
+        p[TOP_TIP_WIDTH] = u[BOTTOM_TIP_WIDTH]; p[TOP_ANGLE] = u[BOTTOM_ANGLE];
+        for (let k = 24; k < 28; k++) p[k] = u[k + 8];
+      }
+      if (j > 0) {
+        const l = g[i][j - 1];
+        p[LEFT_OFFSET] = l[RIGHT_OFFSET]; p[LEFT_HEIGHT] = l[RIGHT_HEIGHT]; p[LEFT_BASE_WIDTH] = l[RIGHT_BASE_WIDTH];
+        p[LEFT_TIP_WIDTH] = l[RIGHT_TIP_WIDTH]; p[LEFT_ANGLE] = l[RIGHT_ANGLE];
+        for (let k = 36; k < 40; k++) p[k] = l[k - 8];
+      }
+      g[i][j] = p;
+    }
+  }
+  return { grid: g, ts };
+}
+
+function cubicBezier(t, p0, p1, p2, p3) {
+  const mt = 1 - t, mt2 = mt * mt, mt3 = mt2 * mt, t2 = t * t, t3 = t2 * t;
+  return [mt3 * p0[0] + 3 * mt2 * t * p1[0] + 3 * mt * t2 * p2[0] + t3 * p3[0],
+          mt3 * p0[1] + 3 * mt2 * t * p1[1] + 3 * mt * t2 * p2[1] + t3 * p3[1]];
+}
+function bezierPoints(p0, p1, p2, p3, steps = 50) { const o = []; for (let i = 0; i <= steps; i++) o.push(cubicBezier(i / steps, p0, p1, p2, p3)); return o; }
+function findSplineBase(val, pts, vert) {
+  let best = pts[0], min = Infinity;
+  for (const p of pts) { const d = Math.abs((vert ? p[1] : p[0]) - val); if (d < min) { min = d; best = p; } }
+  return best;
+}
+
+function drawTabShape(ctx, side, ts, bwImg, bhImg, off, h, bw, tw, ang, r, scale, slot, base) {
+  const sh = trunc(h * scale), stw = trunc(tw * scale), dx = trunc(sh * Math.tan(ang)), cx = ts + off;
+  const vert = side === RIGHT || side === LEFT;
+  const la = findSplineBase(cx + trunc((tw - bw) / 2), base, vert);
+  const ra = findSplineBase(cx + tw - trunc((tw - bw) / 2), base, vert);
+  const half = trunc(stw / 2);
+  let a, b, e;   // a,b = the two tip corners; e = [ex, ey, w, h] of the tip ellipse
+  if (side === TOP) {
+    if (!slot) { a = [cx + stw - dx, ts - sh + r]; b = [cx - dx, ts - sh + r]; e = [cx + half - dx, ts - sh + r, stw, r * 2]; }
+    else { a = [cx + stw + dx, ts + sh - r]; b = [cx + dx, ts + sh - r]; e = [cx + half + dx, ts + sh - r, stw, r * 2]; }
+  } else if (side === BOTTOM) {
+    if (!slot) { a = [cx + stw + dx, ts + bhImg + sh - r]; b = [cx + dx, ts + bhImg + sh - r]; e = [cx + half + dx, ts + bhImg + sh - r, stw, r * 2]; }
+    else { a = [cx + stw - dx, ts + bhImg - sh + r]; b = [cx - dx, ts + bhImg - sh + r]; e = [cx + half - dx, ts + bhImg - sh + r, stw, r * 2]; }
+  } else if (side === LEFT) {
+    const cy = ts + off;
+    if (!slot) { a = [ts - sh + r, cy + stw + dx]; b = [ts - sh + r, cy + dx]; e = [ts - sh + r, cy + half + dx, r * 2, stw]; }
+    else { a = [ts + sh - r, cy + stw - dx]; b = [ts + sh - r, cy - dx]; e = [ts + sh - r, cy + half - dx, r * 2, stw]; }
+  } else {
+    const cy = ts + off;
+    if (!slot) { a = [ts + bwImg + sh - r, cy + stw - dx]; b = [ts + bwImg + sh - r, cy - dx]; e = [ts + bwImg + sh - r, cy + half - dx, r * 2, stw]; }
+    else { a = [ts + bwImg - sh + r, cy + stw + dx]; b = [ts + bwImg - sh + r, cy + dx]; e = [ts + bwImg - sh + r, cy + half + dx, r * 2, stw]; }
+  }
+  ctx.globalCompositeOperation = slot ? 'destination-out' : 'source-over';
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.moveTo(la[0], la[1]); ctx.lineTo(ra[0], ra[1]); ctx.lineTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(e[0], e[1], e[2] / 2, e[3] / 2, 0, 0, Math.PI * 2); ctx.fill();
+}
+
+function pieceMask(bw, bh, ts, attr, cnv) {
+  const mw = bw + 2 * ts, mh = bh + 2 * ts;
+  const mask = cnv || mk(mw, mh);
+  const ctx = mask.getContext('2d');
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, mw, mh);
+  const tl = [ts, ts], tr = [ts + bw, ts], br = [ts + bw, ts + bh], bl = [ts, ts + bh];
+  const edges = [];
+  edges[TOP] = attr[TOP] === 0 ? [tl, tr] : bezierPoints(tl, [tl[0] + attr[TOP_C1X], tl[1] + attr[TOP_C1Y]], [tr[0] + attr[TOP_C2X], tr[1] + attr[TOP_C2Y]], tr);
+  edges[RIGHT] = attr[RIGHT] === 0 ? [tr, br] : bezierPoints(tr, [tr[0] + attr[RIGHT_C1X], tr[1] + attr[RIGHT_C1Y]], [br[0] + attr[RIGHT_C2X], br[1] + attr[RIGHT_C2Y]], br);
+  edges[BOTTOM] = attr[BOTTOM] === 0 ? [br, bl] : bezierPoints(br, [br[0] + attr[BOTTOM_C2X], br[1] + attr[BOTTOM_C2Y]], [bl[0] + attr[BOTTOM_C1X], bl[1] + attr[BOTTOM_C1Y]], bl);
+  edges[LEFT] = attr[LEFT] === 0 ? [bl, tl] : bezierPoints(bl, [bl[0] + attr[LEFT_C2X], bl[1] + attr[LEFT_C2Y]], [tl[0] + attr[LEFT_C1X], tl[1] + attr[LEFT_C1Y]], tl);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  let first = true;
+  for (const e of edges) for (const p of e) { const x = trunc(p[0]), y = trunc(p[1]); if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y); }
+  ctx.closePath(); ctx.fill();
+  const radius = trunc(ts / 3);
+  const cfg = [
+    [TOP, TOP_OFFSET, TOP_HEIGHT, TOP_BASE_WIDTH, TOP_TIP_WIDTH, TOP_ANGLE],
+    [RIGHT, RIGHT_OFFSET, RIGHT_HEIGHT, RIGHT_BASE_WIDTH, RIGHT_TIP_WIDTH, RIGHT_ANGLE],
+    [BOTTOM, BOTTOM_OFFSET, BOTTOM_HEIGHT, BOTTOM_BASE_WIDTH, BOTTOM_TIP_WIDTH, BOTTOM_ANGLE],
+    [LEFT, LEFT_OFFSET, LEFT_HEIGHT, LEFT_BASE_WIDTH, LEFT_TIP_WIDTH, LEFT_ANGLE],
+  ];
+  for (const [side, o, hI, bwI, twI, aI] of cfg) {
+    const type = attr[side]; if (type === 0) continue;
+    const slot = type !== 1, scale = slot ? 1.0 : 1.02;
+    const h = Math.min(trunc(ts * attr[hI]), ts);
+    drawTabShape(ctx, side, ts, bw, bh, attr[o], h, trunc(ts * attr[bwI]), trunc(ts * attr[twI]), attr[aI] * Math.PI / 180, radius, scale, slot, edges[side]);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return mask;
+}
+
+/* Cut every piece. Returns canvases with a light bevel plus an alpha map for hit testing. */
+async function cutPieces(src, pz, onProgress, opts = {}) {
+  const { rows, cols, pw, ph, seed } = pz;
+  const { grid, ts } = buildGrid(rows, cols, pw, ph, seed);
+  const cw = pw + 2 * ts, ch = ph + 2 * ts;
+  const d = Math.max(1, Math.round(ts / 18));
+  const maskC = mk(cw, ch), scratch = mk(cw, ch), sx = scratch.getContext('2d');
+  const mctx = maskC.getContext('2d', { willReadFrequently: true });
+  const pieces = []; let last = performance.now();
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+    pieceMask(pw, ph, ts, grid[i][j], maskC);
+    const md = mctx.getImageData(0, 0, cw, ch).data;
+    const alpha = new Uint8Array(cw * ch); for (let k = 0; k < alpha.length; k++) alpha[k] = md[k * 4 + 3];
+    const pc = mk(cw, ch), px = pc.getContext('2d');
+    px.drawImage(maskC, 0, 0);
+    px.globalCompositeOperation = 'source-in';
+    px.drawImage(src, -(j * pw - ts), -(i * ph - ts));
+    if (!opts.flat) {
+      for (const [off, col] of [[d, 'rgba(255,255,255,0.3)'], [-d, 'rgba(0,0,0,0.38)']]) {
+        sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, cw, ch);
+        sx.fillStyle = col; sx.fillRect(0, 0, cw, ch);
+        sx.globalCompositeOperation = 'destination-out'; sx.drawImage(maskC, off, off);
+        px.globalCompositeOperation = 'source-atop'; px.drawImage(scratch, 0, 0);
+      }
+    }
+    px.globalCompositeOperation = 'source-over';
+    pc.className = 'piece';
+    pieces.push({ i, j, canvas: pc, alpha, cw, ch, homeX: j * pw - ts, homeY: i * ph - ts, edge: i === 0 || j === 0 || i === rows - 1 || j === cols - 1 });
+    if (performance.now() - last > 40) { onProgress && onProgress(pieces.length / (rows * cols)); await tick(); last = performance.now(); }
+  }
+  return { ts, pieces, puzzleKey: pz.id + ':' + pz.seed };
+}
+
+/* Grid planning: near-square pieces and an exact crop. */
+function planGrid(iw, ih, n) {
+  const aspect = iw / ih;
+  const cols = Math.max(2, Math.round(Math.sqrt(n * aspect)));
+  const rows = Math.max(2, Math.round(n / cols));
+  let boxW, boxH;
+  if (n <= 256) [boxW, boxH] = CONFIG.smallBox;
+  else { boxW = cols * CONFIG.bigPiece; boxH = rows * CONFIG.bigPiece; }
+  let w, h;
+  if (aspect > boxW / boxH) { w = boxW; h = trunc(w / aspect); } else { h = boxH; w = trunc(h * aspect); }
+  const pw = Math.floor(w / cols), ph = Math.floor(h / rows);
+  return { rows, cols, pw, ph, drawW: w, drawH: h, w: cols * pw, h: rows * ph };
+}
+
+/* High-quality downscale by halving, then one final resample. */
+function scaledCanvas(src, w, h) {
+  let cur = src, cw = src.naturalWidth || src.width, chh = src.naturalHeight || src.height;
+  while (cw / 2 >= w && chh / 2 >= h) {
+    const nw = Math.round(cw / 2), nh = Math.round(chh / 2), c = mk(nw, nh), x = c.getContext('2d');
+    x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, nw, nh); cur = c; cw = nw; chh = nh;
+  }
+  const out = mk(w, h), o = out.getContext('2d');
+  o.fillStyle = '#fff'; o.fillRect(0, 0, w, h);
+  o.imageSmoothingQuality = 'high'; o.drawImage(cur, 0, 0, w, h);
+  return out;
+}
+
+function makePuzzle(src, n, title, seed, id) {
+  const iw = src.naturalWidth || src.width, ih = src.naturalHeight || src.height;
+  const g = planGrid(iw, ih, n);
+  const scaled = scaledCanvas(src, g.drawW, g.drawH);
+  const c = mk(g.w, g.h);
+  c.getContext('2d').drawImage(scaled, -Math.floor((g.drawW - g.w) / 2), -Math.floor((g.drawH - g.h) / 2));
+  return { format: 'piecework-puzzle', v: 1, id: id || randId(), title: title || 'Untitled puzzle',
+    rows: g.rows, cols: g.cols, pw: g.pw, ph: g.ph, seed, image: c.toDataURL('image/jpeg', CONFIG.jpegQuality),
+    created: new Date().toISOString() };
+}
+
+function validatePuzzle(o) {
+  const bad = m => { throw new Error(m); };
+  if (!o || typeof o !== 'object' || o.format !== 'piecework-puzzle') bad('This file does not contain a Piecework puzzle.');
+  const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+  if (!int(o.rows, 2, 60) || !int(o.cols, 2, 60) || !int(o.pw, 16, 600) || !int(o.ph, 16, 600) || !int(o.seed, 0, 4294967295)) bad('The puzzle file is damaged (bad grid).');
+  if (typeof o.image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(o.image)) bad('The puzzle file is damaged (bad image).');
+  return { format: o.format, v: 1, id: /^[\w-]{4,64}$/.test(o.id || '') ? o.id : 'f' + hashStr(o.image.slice(0, 2000)).toString(16),
+    title: String(o.title || 'Untitled puzzle').slice(0, 80), rows: o.rows, cols: o.cols, pw: o.pw, ph: o.ph, seed: o.seed,
+    image: o.image, created: o.created, site: /^https:\/\/[\w.-]+(:\d+)?$/.test(o.site || '') ? o.site : undefined,
+    libId: /^[\w-]{4,64}$/.test(o.libId || '') ? o.libId : undefined };
+}
+
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not read that image.')); i.src = src; });
+
+/* =====================================================================
+   SAMPLE PICTURES — drawn in code so the library works offline
+   ===================================================================== */
+function drawHarbor(c) {
+  const x = c.getContext('2d'), W = c.width, H = c.height, r = mulberry32(7), hz = H * 0.6;
+  let g = x.createLinearGradient(0, 0, 0, hz);
+  g.addColorStop(0, '#1d2150'); g.addColorStop(0.5, '#a3506c'); g.addColorStop(1, '#f6b47a');
+  x.fillStyle = g; x.fillRect(0, 0, W, hz);
+  for (let k = 0; k < 90; k++) { x.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.6})`; x.fillRect(r() * W, r() * H * 0.22, 1.6, 1.6); }
+  const sx = W * 0.66, sy = hz - 20;
+  g = x.createRadialGradient(sx, sy, 10, sx, sy, 300); g.addColorStop(0, 'rgba(255,222,160,.85)'); g.addColorStop(1, 'rgba(255,200,140,0)');
+  x.fillStyle = g; x.fillRect(0, 0, W, hz);
+  x.fillStyle = '#ffe4ab'; x.beginPath(); x.arc(sx, sy, 48, 0, 7); x.fill();
+  // clouds
+  for (let k = 0; k < 7; k++) { const cx = r() * W, cy = 60 + r() * 170, w = 120 + r() * 200; x.fillStyle = `rgba(255,${170 + r() * 50 | 0},${170 + r() * 40 | 0},.35)`; x.beginPath(); x.ellipse(cx, cy, w, 10 + r() * 10, 0, 0, 7); x.fill(); }
+  const hills = [['#87527a', 0.40, 46, 1.3], ['#5f3e6c', 0.47, 60, 2.1], ['#352b56', 0.53, 40, 3.3]];
+  hills.forEach(([col, base, amp, f], li) => {
+    x.fillStyle = col; x.beginPath(); x.moveTo(0, hz);
+    for (let px = 0; px <= W; px += 6) { const y = base * H - amp * (Math.sin(px / W * Math.PI * f + li) * 0.6 + Math.sin(px / W * Math.PI * f * 3.7 + li * 2) * 0.3 + 0.5); x.lineTo(px, y); }
+    x.lineTo(W, hz); x.closePath(); x.fill();
+  });
+  for (let k = 0; k < 140; k++) { const px = r() * W * 0.55, py = H * 0.5 + r() * (hz - H * 0.5 - 4); x.fillStyle = `rgba(255,${190 + r() * 60 | 0},110,${0.5 + r() * 0.5})`; x.fillRect(px, py, 2, 2); }
+  g = x.createLinearGradient(0, hz, 0, H); g.addColorStop(0, '#3a3a6c'); g.addColorStop(1, '#0f1330');
+  x.fillStyle = g; x.fillRect(0, hz, W, H - hz);
+  for (let k = 0; k < 260; k++) { x.fillStyle = `rgba(190,170,235,${0.06 + r() * 0.16})`; x.fillRect(r() * W, hz + r() * (H - hz), 20 + r() * 70, 1.5); }
+  for (let k = 0; k < 110; k++) { const t = k / 110, yy = hz + Math.pow(t, 1.25) * (H - hz), ww = (1 - t) * 150 * (0.4 + r()); x.fillStyle = `rgba(255,214,150,${0.8 - t * 0.6})`; x.fillRect(sx - ww / 2 + (r() - 0.5) * 40 * t, yy, ww, 2 + r() * 2); }
+  // pier
+  x.fillStyle = '#1a1730'; x.fillRect(0, hz + 40, W * 0.3, 10);
+  for (let k = 0; k < 9; k++) x.fillRect(k * W * 0.035 + 6, hz + 40, 6, 70);
+  x.fillStyle = '#ffcf7a'; x.beginPath(); x.arc(W * 0.27, hz + 18, 6, 0, 7); x.fill(); x.fillStyle = '#1a1730'; x.fillRect(W * 0.27 - 2, hz + 22, 4, 20);
+  const boats = [[0.16, 0.78, 1.0, '#f1e3cb'], [0.42, 0.83, 1.35, '#e27a5f'], [0.84, 0.71, 0.75, '#f1e3cb'], [0.6, 0.93, 1.6, '#f2c14e']];
+  for (const [bx, by, s, sail] of boats) {
+    const X = bx * W, Y = by * H;
+    x.fillStyle = 'rgba(10,10,30,.35)'; x.fillRect(X - 60 * s, Y + 4, 120 * s, 6 * s);
+    x.fillStyle = '#16152b'; x.beginPath(); x.moveTo(X - 60 * s, Y - 10 * s); x.lineTo(X + 60 * s, Y - 10 * s); x.lineTo(X + 45 * s, Y + 6 * s); x.lineTo(X - 48 * s, Y + 6 * s); x.closePath(); x.fill();
+    x.fillRect(X - 2 * s, Y - 120 * s, 4 * s, 112 * s);
+    x.fillStyle = sail; x.beginPath(); x.moveTo(X + 3 * s, Y - 118 * s); x.lineTo(X + 52 * s, Y - 16 * s); x.lineTo(X + 3 * s, Y - 16 * s); x.closePath(); x.fill();
+    x.globalAlpha = 0.8; x.beginPath(); x.moveTo(X - 4 * s, Y - 100 * s); x.lineTo(X - 40 * s, Y - 16 * s); x.lineTo(X - 4 * s, Y - 16 * s); x.closePath(); x.fill(); x.globalAlpha = 1;
+  }
+  x.strokeStyle = '#211d3d'; x.lineWidth = 2.2;
+  for (let k = 0; k < 9; k++) { const bx = W * (0.1 + r() * 0.5), by = H * (0.12 + r() * 0.25), s = 6 + r() * 7; x.beginPath(); x.moveTo(bx - s, by); x.quadraticCurveTo(bx - s / 2, by - s / 2, bx, by); x.quadraticCurveTo(bx + s / 2, by - s / 2, bx + s, by); x.stroke(); }
+}
+function drawMosaic(c) {
+  const x = c.getContext('2d'), W = c.width, H = c.height, r = mulberry32(11);
+  const pal = ['#1d3557', '#d94848', '#f1c453', '#2a9d8f', '#f08a4b', '#f7f1de', '#6d597a', '#3f7d5c', '#9cc5d6'];
+  const s = 50, pick = () => pal[Math.floor(r() * pal.length)];
+  for (let gy = 0; gy * s < H; gy++) for (let gx = 0; gx * s < W; gx++) {
+    const X = gx * s, Y = gy * s; const bg = pick(); let fg = pick(); while (fg === bg) fg = pick();
+    x.fillStyle = bg; x.fillRect(X, Y, s, s); x.fillStyle = fg;
+    const m = Math.floor(r() * 7);
+    x.beginPath();
+    if (m === 0) { x.arc(X + s / 2, Y + s / 2, s * 0.32, 0, 7); }
+    else if (m === 1) { const cx = X + (r() < 0.5 ? 0 : s), cy = Y + (r() < 0.5 ? 0 : s); x.moveTo(cx, cy); x.arc(cx, cy, s, 0, 7); }
+    else if (m === 2) { x.moveTo(X + s / 2, Y + 4); x.lineTo(X + s - 4, Y + s / 2); x.lineTo(X + s / 2, Y + s - 4); x.lineTo(X + 4, Y + s / 2); }
+    else if (m === 3) { if (r() < 0.5) { x.moveTo(X, Y); x.lineTo(X + s, Y); x.lineTo(X, Y + s); } else { x.moveTo(X + s, Y); x.lineTo(X + s, Y + s); x.lineTo(X, Y + s); } }
+    else if (m === 4) { for (let k = 0; k < 3; k++) x.rect(X, Y + 6 + k * 15, s, 6); }
+    else if (m === 5) { x.arc(X + s / 2, Y + s / 2, s * 0.4, 0, 7); x.arc(X + s / 2, Y + s / 2, s * 0.22, 0, 7, true); }
+    else { x.rect(X + s * 0.3, Y, s * 0.4, s); x.rect(X, Y + s * 0.3, s, s * 0.4); }
+    x.fill('evenodd');
+  }
+  x.strokeStyle = '#e9dcc0'; x.lineWidth = 3;
+  for (let gx = 0; gx <= W; gx += s) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
+  for (let gy = 0; gy <= H; gy += s) { x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); }
+  const cx = W / 2, cy = H / 2;
+  const ring = (R, n, col, w) => { x.fillStyle = col; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; x.save(); x.translate(cx, cy); x.rotate(a); x.beginPath(); x.ellipse(R, 0, w, w * 0.45, 0, 0, 7); x.fill(); x.restore(); } };
+  x.fillStyle = '#f7f1de'; x.beginPath(); x.arc(cx, cy, 215, 0, 7); x.fill();
+  x.strokeStyle = '#1d3557'; x.lineWidth = 10; x.stroke();
+  ring(170, 24, '#2a9d8f', 34); ring(118, 16, '#d94848', 36); ring(70, 10, '#f1c453', 30);
+  x.fillStyle = '#1d3557'; x.beginPath(); x.arc(cx, cy, 34, 0, 7); x.fill();
+  x.fillStyle = '#f08a4b'; x.beginPath(); x.arc(cx, cy, 16, 0, 7); x.fill();
+}
+function drawBalloons(c) {
+  const x = c.getContext('2d'), W = c.width, H = c.height, r = mulberry32(23);
+  let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2f6fbf'); g.addColorStop(0.7, '#a9d6ee'); g.addColorStop(1, '#e6f2ea');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  for (let k = 0; k < 9; k++) { const cx = r() * W, cy = 40 + r() * H * 0.5, s = 30 + r() * 40; x.fillStyle = 'rgba(255,255,255,.85)'; for (let q = 0; q < 6; q++) { x.beginPath(); x.ellipse(cx + (q - 3) * s * 0.55, cy + Math.sin(q * 1.7) * s * 0.18, s * (0.6 + r() * 0.4), s * (0.38 + r() * 0.2), 0, 0, 7); x.fill(); } }
+  x.fillStyle = '#7d95a8'; x.beginPath(); x.moveTo(0, H * 0.78);
+  for (let px = 0; px <= W; px += 10) x.lineTo(px, H * 0.74 - 50 * Math.abs(Math.sin(px / 160)) - 20 * Math.sin(px / 47));
+  x.lineTo(W, H); x.lineTo(0, H); x.fill();
+  const fields = ['#6aa84f', '#93c47d', '#d9c45a', '#4f8a3a', '#b6d77a', '#c9a24a'];
+  for (let k = 0; k < 9; k++) { const y0 = H * 0.79 + k * 18; x.fillStyle = fields[k % fields.length]; x.beginPath(); x.moveTo(0, y0); for (let px = 0; px <= W; px += 20) x.lineTo(px, y0 + Math.sin(px / 140 + k) * 6); x.lineTo(W, H); x.lineTo(0, H); x.fill(); }
+  for (let k = 0; k < 40; k++) { const tx = r() * W, ty = H * 0.8 + r() * H * 0.18; x.fillStyle = '#2e5a2a'; x.beginPath(); x.arc(tx, ty, 6 + r() * 6, 0, 7); x.fill(); }
+  const sets = [['#e63946', '#f1faee'], ['#f4a261', '#2a9d8f'], ['#ffd166', '#ef476f'], ['#118ab2', '#ffd166'], ['#8e44ad', '#f8c291'], ['#e76f51', '#264653'], ['#06d6a0', '#073b4c'], ['#ff8fab', '#fff3b0'], ['#3d5a80', '#ee6c4d']];
+  const balloons = [[0.14, 0.32, 70], [0.34, 0.2, 52], [0.52, 0.42, 92], [0.72, 0.18, 46], [0.86, 0.4, 66], [0.26, 0.58, 38], [0.64, 0.64, 30], [0.93, 0.12, 26], [0.08, 0.08, 22]];
+  balloons.forEach(([bx, by, R], idx) => {
+    const X = bx * W, Y = by * H, cols = sets[idx % sets.length];
+    x.save(); x.beginPath(); x.moveTo(X, Y - R);
+    x.bezierCurveTo(X + R * 1.35, Y - R, X + R * 1.1, Y + R * 0.6, X + R * 0.22, Y + R * 1.25);
+    x.lineTo(X - R * 0.22, Y + R * 1.25);
+    x.bezierCurveTo(X - R * 1.1, Y + R * 0.6, X - R * 1.35, Y - R, X, Y - R); x.closePath(); x.clip();
+    const n = 8;
+    for (let k = -n; k < n; k++) { x.fillStyle = cols[(k + n) % 2]; const a0 = k / n * Math.PI / 2, a1 = (k + 1) / n * Math.PI / 2; x.beginPath(); x.moveTo(X + Math.sin(a0) * R * 1.4, Y - R * 1.2); x.lineTo(X + Math.sin(a1) * R * 1.4, Y - R * 1.2); x.lineTo(X + Math.sin(a1) * R * 0.3, Y + R * 1.3); x.lineTo(X + Math.sin(a0) * R * 0.3, Y + R * 1.3); x.fill(); }
+    const sh = x.createRadialGradient(X - R * 0.4, Y - R * 0.4, R * 0.1, X, Y, R * 1.5); sh.addColorStop(0, 'rgba(255,255,255,.35)'); sh.addColorStop(1, 'rgba(0,0,0,.28)');
+    x.fillStyle = sh; x.fillRect(X - R * 2, Y - R * 2, R * 4, R * 4); x.restore();
+    x.strokeStyle = '#3b2b1d'; x.lineWidth = Math.max(1, R / 40);
+    x.beginPath(); x.moveTo(X - R * 0.22, Y + R * 1.25); x.lineTo(X - R * 0.16, Y + R * 1.5); x.moveTo(X + R * 0.22, Y + R * 1.25); x.lineTo(X + R * 0.16, Y + R * 1.5); x.stroke();
+    x.fillStyle = '#7a4e2a'; x.fillRect(X - R * 0.18, Y + R * 1.5, R * 0.36, R * 0.24);
+  });
+}
+const SAMPLES = [
+  { id: 'sample-harbor', title: 'Harbor at Dusk', by: 'Piecework sample', draw: drawHarbor, n: 48 },
+  { id: 'sample-mosaic', title: 'Courtyard Tiles', by: 'Piecework sample', draw: drawMosaic, n: 96 },
+  { id: 'sample-balloons', title: 'Balloon Morning', by: 'Piecework sample', draw: drawBalloons, n: 48 },
+];
+const sampleCanvas = s => { if (!s.canvas) { s.canvas = mk(1050, 720); s.draw(s.canvas); } return s.canvas; };
+function thumbOf(src, w = 360, type = 'image/jpeg') { const iw = src.naturalWidth || src.width, ih = src.naturalHeight || src.height; const c = scaledCanvas(src, w, Math.round(w * ih / iw)); return c.toDataURL(type, 0.8); }
+
+/* =====================================================================
+   PLAYER
+   ===================================================================== */
+/* Quiet "click" when a piece fits: a short filtered noise tap, synthesized so nothing needs downloading. */
+const Click = (() => {
+  let ctx = null, buf = null, on = true;
+  try { on = localStorage.getItem('pw.sound') !== 'off'; } catch (e) {}
+  function unlock() {   // audio may only start after the player touches the page
+    if (!on) return;
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        ctx = new AC();
+        const n = Math.floor(ctx.sampleRate * 0.03); buf = ctx.createBuffer(1, n, ctx.sampleRate);
+        const d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+    } catch (e) {}
+  }
+  function play(strong) {
+    if (!on || !ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime, src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = strong ? 1900 : 2600; bp.Q.value = 3.5;
+    g.gain.setValueAtTime(strong ? 0.22 : 0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    src.connect(bp).connect(g).connect(ctx.destination); src.start(t); src.stop(t + 0.06);
+  }
+  function set(v) { on = v; try { localStorage.setItem('pw.sound', v ? 'on' : 'off'); } catch (e) {} if (v) unlock(); }
+  return { unlock, play, set, get on() { return on; } };
+})();
+
+const Player = (() => {
+  const board = $('pw-board'), world = $('pw-world'), frame = $('pw-frame');
+  let S = null, timer = null, saveTimer = null, pending = null;
+  const pointers = new Map();
+  let drag = null, pan = null, pinch = null, raf = 0;
+
+  function applyView() { world.style.transform = `translate(${S.tx}px,${S.ty}px) scale(${S.s})`; }
+  function place(p) { p.canvas.style.transform = `translate(${p.x}px,${p.y}px)`; }
+  function toWorld(cx, cy) { const r = board.getBoundingClientRect(); return { x: (cx - r.left - S.tx) / S.s, y: (cy - r.top - S.ty) / S.s }; }
+  const key = () => 'pw.progress.' + S.puzzle.id;
+
+  async function open(puzzle, cut) {
+    close(true); pending = puzzle;
+    $('pw-play').hidden = false; document.body.style.overflow = 'hidden';
+    $('pw-ptitle').textContent = puzzle.title;
+    $('pw-pmeta').textContent = `${puzzle.rows * puzzle.cols} pieces · ${puzzle.cols}×${puzzle.rows}`;
+    $('pw-done').hidden = true; frame.classList.remove('done', 'ghost');
+    $('pw-ghost').setAttribute('aria-pressed', 'false'); $('pw-edges').setAttribute('aria-pressed', 'false');
+    $('pw-loading').hidden = false; $('pw-loading-t').textContent = 'Cutting pieces…';
+    const w = puzzle.cols * puzzle.pw, h = puzzle.rows * puzzle.ph;
+    const token = Symbol(); open.token = token;
+    const img = await loadImg(puzzle.image);
+    if (!cut || cut.puzzleKey !== puzzle.id + ':' + puzzle.seed) {
+      const src = mk(w, h); src.getContext('2d').drawImage(img, 0, 0, w, h);
+      cut = await cutPieces(src, puzzle, f => { $('pw-loading-t').textContent = `Cutting pieces… ${Math.round(f * 100)}%`; });
+    }
+    if (open.token !== token) return;
+    $('pw-loading').hidden = true;
+    world.querySelectorAll('canvas.piece').forEach(c => c.remove());
+    frame.style.width = w + 'px'; frame.style.height = h + 'px';
+    if (!puzzle._thumb) puzzle._thumb = thumbOf(img, 480);
+    $('pw-ghostimg').src = puzzle.image; $('pw-finalimg').src = puzzle.image;
+    S = { puzzle, w, h, ts: cut.ts, s: 1, tx: 0, ty: 0, z: 10, elapsed: 0, done: false, edges: false,
+      pieces: cut.pieces.map((p, idx) => ({ ...p, idx, x: 0, y: 0, g: idx })), groups: new Map() };
+    const frag = document.createDocumentFragment();
+    for (const p of S.pieces) { p.canvas.classList.remove('lift', 'snap'); p.canvas.hidden = false; frag.appendChild(p.canvas); }
+    world.appendChild(frag);
+    if (!restore()) scatter();
+    S.pieces.forEach(place);
+    fit(); updateStats();
+    startTimer();
+    if (S.done) finish(true);
+  }
+
+  function resetGroups() { S.groups.clear(); for (const p of S.pieces) { p.g = p.idx; S.groups.set(p.idx, { id: p.idx, members: [p.idx], locked: false }); } }
+
+  function scatter() {
+    resetGroups();
+    const { w, h } = S, rect = board.getBoundingClientRect();
+    const va = Math.max(0.45, Math.min(2.4, rect.width / Math.max(1, rect.height)));
+    const cw = S.pieces[0].cw, ch = S.pieces[0].ch;
+    const n = S.pieces.length, cell = Math.max(cw, ch) * 0.92, rnd = mulberry32(randSeed());
+    // Lay a grid of slots around the frame (not over it), growing the table until every piece has a slot.
+    const area = w * h + n * cell * cell * 1.15;
+    let rw = Math.max(Math.sqrt(area * va), w + 2 * cell), rh = Math.max(area / rw, h + 2 * cell, rw / va * 0.85), slots = [];
+    for (let tries = 0; tries < 12; tries++) {
+      slots = [];
+      const x0 = w / 2 - rw / 2, y0 = h / 2 - rh / 2;
+      for (let y = y0; y + cell <= y0 + rh + 0.5; y += cell) for (let x = x0; x + cell <= x0 + rw + 0.5; x += cell) {
+        const cx = x + cell / 2, cy = y + cell / 2;
+        if (cx > -cell * 0.35 && cx < w + cell * 0.35 && cy > -cell * 0.35 && cy < h + cell * 0.35) continue;
+        slots.push([x, y]);
+      }
+      if (slots.length >= n) break;
+      rw *= 1.12; rh *= 1.12;
+    }
+    for (let i = slots.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [slots[i], slots[k]] = [slots[k], slots[i]]; }
+    const order = S.pieces.map(p => p.idx);
+    for (let i = order.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [order[i], order[k]] = [order[k], order[i]]; }
+    order.forEach((idx, k) => {
+      const p = S.pieces[idx], [sx, sy] = slots[k % slots.length];
+      p.x = Math.round(sx + (cell - cw) / 2 + (rnd() - 0.5) * cell * 0.22);
+      p.y = Math.round(sy + (cell - ch) / 2 + (rnd() - 0.5) * cell * 0.22);
+      p.canvas.style.zIndex = ++S.z;
+    });
+  }
+
+  function boundsOf(list) {
+    let a = 0, b = 0, c = S.w, d = S.h;
+    for (const p of list) { if (p.canvas.hidden) continue; a = Math.min(a, p.x); b = Math.min(b, p.y); c = Math.max(c, p.x + p.cw); d = Math.max(d, p.y + p.ch); }
+    return { x: a, y: b, w: c - a, h: d - b };
+  }
+  function fit() {
+    const r = board.getBoundingClientRect(), bb = boundsOf(S.pieces), pad = 16;
+    S.s = Math.min((r.width - pad * 2) / bb.w, (r.height - pad * 2) / bb.h);
+    S.minS = S.s * 0.6; S.maxS = Math.max(4, S.s * 6);
+    S.tx = (r.width - bb.w * S.s) / 2 - bb.x * S.s; S.ty = (r.height - bb.h * S.s) / 2 - bb.y * S.s;
+    applyView();
+  }
+  function zoomAt(f, cx, cy) {
+    const r = board.getBoundingClientRect(); if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+    const w = toWorld(cx, cy); S.s = Math.min(S.maxS, Math.max(S.minS, S.s * f));
+    S.tx = cx - r.left - w.x * S.s; S.ty = cy - r.top - w.y * S.s; applyView();
+  }
+
+  function hit(wx, wy) {
+    let best = null, bz = -1;
+    for (const p of S.pieces) {
+      if (p.canvas.hidden) continue;
+      const lx = Math.floor(wx - p.x), ly = Math.floor(wy - p.y);
+      if (lx < 0 || ly < 0 || lx >= p.cw || ly >= p.ch) continue;
+      if (p.alpha[ly * p.cw + lx] < 100) continue;
+      const z = +p.canvas.style.zIndex || 0; if (z > bz) { bz = z; best = p; }
+    }
+    return best;
+  }
+
+  function moveGroup(g, dx, dy) { for (const i of g.members) { const p = S.pieces[i]; p.x += dx; p.y += dy; place(p); } }
+  function raise(g) { for (const i of g.members) S.pieces[i].canvas.style.zIndex = ++S.z; }
+  function merge(into, from) {
+    for (const i of from.members) { S.pieces[i].g = into.id; into.members.push(i); }
+    into.locked = into.locked || from.locked; S.groups.delete(from.id); return into;
+  }
+  function neighbors(p) {
+    const { rows, cols } = S.puzzle, o = [];
+    if (p.i > 0) o.push(S.pieces[p.idx - cols]); if (p.i < rows - 1) o.push(S.pieces[p.idx + cols]);
+    if (p.j > 0) o.push(S.pieces[p.idx - 1]); if (p.j < cols - 1) o.push(S.pieces[p.idx + 1]);
+    return o;
+  }
+
+  function drop(g) {
+    const tol = Math.max(S.ts * 0.5, 9 / S.s);
+    let snapped = false, again = true;
+    while (again) {
+      again = false;
+      outer: for (const idx of g.members) {
+        const p = S.pieces[idx];
+        for (const q of neighbors(p)) {
+          if (q.g === g.id) continue;
+          const ex = p.homeX - q.homeX, ey = p.homeY - q.homeY, ax = p.x - q.x, ay = p.y - q.y;
+          if (Math.abs(ax - ex) < tol && Math.abs(ay - ey) < tol) {
+            moveGroup(g, ex - ax, ey - ay);
+            g = merge(S.groups.get(q.g), g); snapped = again = true; break outer;
+          }
+        }
+      }
+    }
+    if (!g.locked) {
+      const p = S.pieces[g.members[0]];
+      if (Math.abs(p.x - p.homeX) < tol && Math.abs(p.y - p.homeY) < tol) { moveGroup(g, p.homeX - p.x, p.homeY - p.y); g.locked = true; snapped = true; }
+    }
+    if (g.locked) for (const i of g.members) S.pieces[i].canvas.style.zIndex = 1;
+    else raise(g);
+    if (snapped) { Click.play(g.locked); for (const i of g.members) { const c = S.pieces[i].canvas; c.classList.remove('snap'); void c.offsetWidth; c.classList.add('snap'); } }
+    applyEdges(); updateStats(); scheduleSave();
+    if (S.groups.size === 1) finish(false);
+  }
+
+  function updateStats() {
+    const n = S.pieces.length; let joined = 0;
+    for (const g of S.groups.values()) if (g.members.length > 1 || g.locked) joined += g.members.length;
+    $('pw-progress').textContent = `${joined}/${n}`;
+  }
+  function applyEdges() {
+    for (const p of S.pieces) { const g = S.groups.get(p.g); p.canvas.hidden = S.edges && !p.edge && !g.locked && g.members.length === 1; }
+  }
+
+  function finish(silent) {
+    S.done = true; stopTimer();
+    const g = S.groups.values().next().value;
+    if (!g.locked) {
+      world.classList.add('settle');
+      const p = S.pieces[g.members[0]]; moveGroup(g, p.homeX - p.x, p.homeY - p.y); g.locked = true;
+      setTimeout(() => world.classList.remove('settle'), 500);
+    }
+    for (const p of S.pieces) { p.canvas.hidden = false; p.canvas.style.zIndex = 1; }
+    setTimeout(() => frame.classList.add('done'), silent ? 0 : 450);
+    $('pw-done-t').textContent = `${S.pieces.length} pieces in ${fmtTime(S.elapsed)}`;
+    $('pw-done').hidden = false;
+    try { localStorage.removeItem(key()); } catch (e) {}
+    if (!silent) setTimeout(fit, 480);
+  }
+
+  function startTimer() {
+    stopTimer(); let last = performance.now();
+    timer = setInterval(() => {
+      const now = performance.now();
+      if (!document.hidden && !S.done) S.elapsed += (now - last) / 1000;
+      last = now; $('pw-timer').textContent = fmtTime(S.elapsed);
+    }, 500);
+    $('pw-timer').textContent = fmtTime(S.elapsed);
+  }
+  function stopTimer() { clearInterval(timer); timer = null; }
+
+  function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); }
+  function save() {
+    if (!S || S.done) return;
+    const data = { v: 1, n: S.pieces.length, x: S.pieces.map(p => Math.round(p.x)), y: S.pieces.map(p => Math.round(p.y)),
+      g: S.pieces.map(p => p.g), L: [...S.groups.values()].filter(g => g.locked).map(g => g.id), e: Math.round(S.elapsed) };
+    try { localStorage.setItem(key(), JSON.stringify(data)); } catch (e) {}
+  }
+  function restore() {
+    let d; try { d = JSON.parse(localStorage.getItem(key()) || 'null'); } catch (e) { return false; }
+    if (!d || d.v !== 1 || d.n !== S.pieces.length) return false;
+    S.groups.clear();
+    S.pieces.forEach((p, i) => {
+      p.x = d.x[i]; p.y = d.y[i]; p.g = d.g[i];
+      let g = S.groups.get(p.g); if (!g) { g = { id: p.g, members: [], locked: d.L.includes(p.g) }; S.groups.set(p.g, g); }
+      g.members.push(i); p.canvas.style.zIndex = g.locked ? 1 : ++S.z;
+    });
+    S.elapsed = d.e || 0;
+    toast('Picked up where you left off.');
+    return true;
+  }
+
+  function restart() {
+    if (!S) return;
+    try { localStorage.removeItem(key()); } catch (e) {}
+    S.done = false; S.elapsed = 0; frame.classList.remove('done'); $('pw-done').hidden = true;
+    scatter(); S.pieces.forEach(place); applyEdges(); fit(); updateStats(); startTimer();
+  }
+
+  function close(keepVisible) {
+    if (S) save();
+    stopTimer(); pointers.clear(); drag = pan = pinch = null;
+    if (!keepVisible) { pending = null; $('pw-play').hidden = true; document.body.style.overflow = ''; world.querySelectorAll('canvas.piece').forEach(c => c.remove()); S = null; }
+  }
+
+  /* --- input --- */
+  function frameMove(fn) { if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = 0; fn(); }); }
+  board.addEventListener('pointerdown', e => {
+    if (!S || e.button > 0) return;
+    Click.unlock();
+    if (e.target.closest('.done-card')) return;
+    board.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      if (drag) { const g = drag.g; for (const i of g.members) S.pieces[i].canvas.classList.remove('lift'); drag = null; drop(g); }
+      pan = null; const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+      return;
+    }
+    if (pointers.size > 2) return;
+    const w = toWorld(e.clientX, e.clientY), p = S.done ? null : hit(w.x, w.y);
+    if (p && !S.groups.get(p.g).locked) {
+      const g = S.groups.get(p.g); drag = { g, lx: w.x, ly: w.y }; raise(g);
+      for (const i of g.members) S.pieces[i].canvas.classList.add('lift');
+      board.classList.add('dragging');
+    } else { pan = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty }; board.classList.add('dragging'); }
+  });
+  board.addEventListener('pointermove', e => {
+    if (!S || !pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size === 2) {
+      const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      S.tx += mx - pinch.mx; S.ty += my - pinch.my; const f = d / pinch.d; pinch = { d, mx, my };
+      zoomAt(f, mx, my); return;
+    }
+    if (drag) {
+      const w = toWorld(e.clientX, e.clientY), dx = w.x - drag.lx, dy = w.y - drag.ly; drag.lx = w.x; drag.ly = w.y;
+      for (const i of drag.g.members) { const p = S.pieces[i]; p.x += dx; p.y += dy; }
+      const g = drag.g; frameMove(() => { for (const i of g.members) place(S.pieces[i]); });
+    } else if (pan) {
+      S.tx = pan.tx + e.clientX - pan.x; S.ty = pan.ty + e.clientY - pan.y; frameMove(applyView);
+    }
+  });
+  const end = e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (drag && pointers.size === 0) {
+      const g = drag.g; drag = null;
+      for (const i of g.members) { const p = S.pieces[i]; place(p); p.canvas.classList.remove('lift'); }
+      drop(g);
+    }
+    if (pointers.size === 0) { pan = null; board.classList.remove('dragging'); }
+  };
+  board.addEventListener('pointerup', end); board.addEventListener('pointercancel', end);
+  board.addEventListener('wheel', e => { if (!S) return; e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX, e.clientY); }, { passive: false });
+  window.addEventListener('resize', () => { if (S) fit(); });
+  document.addEventListener('keydown', e => {
+    if (!S || $('pw-play').hidden || e.target.matches('input,textarea') || !$('pw-send').hidden) return;
+    if (e.key === '+' || e.key === '=') zoomAt(1.25);
+    else if (e.key === '-' || e.key === '_') zoomAt(0.8);
+    else if (e.key === '0') fit();
+    else if (e.key === 'g' || e.key === 'G') $('pw-ghost').click();
+    else if (e.key === 'e' || e.key === 'E') $('pw-edges').click();
+  });
+
+  $('pw-sound').setAttribute('aria-pressed', Click.on);
+  $('pw-sound').onclick = () => { Click.set(!Click.on); $('pw-sound').setAttribute('aria-pressed', Click.on); };
+  $('pw-ghost').onclick = () => { const on = !frame.classList.contains('ghost'); frame.classList.toggle('ghost', on); $('pw-ghost').setAttribute('aria-pressed', on); };
+  $('pw-edges').onclick = () => { S.edges = !S.edges; $('pw-edges').setAttribute('aria-pressed', S.edges); applyEdges(); };
+  $('pw-zin').onclick = () => zoomAt(1.25); $('pw-zout').onclick = () => zoomAt(0.8); $('pw-fit').onclick = () => fit();
+  $('pw-restart').onclick = restart; $('pw-again').onclick = restart;
+  $('pw-done-close').onclick = () => { $('pw-done').hidden = true; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S) save(); });
+  window.addEventListener('pagehide', () => { if (S) save(); });
+
+  return { open, close, get current() { return (S && S.puzzle) || pending; }, _state: () => S, _drop: g => drop(g) };
+})();
+
+/* =====================================================================
+   SAVE / SHARE / OPEN shared puzzle files
+   ===================================================================== */
+/* Shown when the file is opened somewhere scripts do not run: iPhone/iPad Mail, Messages and Files
+   preview HTML attachments with Quick Look, which has JavaScript turned off. */
+function noScriptCard(puzzle, site) {
+  const n = puzzle.rows * puzzle.cols;
+  const where = site
+    ? 'Open <a href="' + esc(site) + '">' + esc(site.replace(/^https:\/\//, '')) + '</a> in Safari.'
+    : 'Open the Piecework website in Safari (ask the sender for the address).';
+  return '<div id="pw-nojs" class="nojs"><div class="nojs-card">' +
+    '<div class="nojs-brand"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path fill="#e3a622" d="M4 9h7a3.2 3.2 0 1 1 6 0h7v7a3.2 3.2 0 1 0 0 6v7h-7a3.2 3.2 0 1 1-6 0H4v-7a3.2 3.2 0 1 0 0-6z"/></svg>Piecework</div>' +
+    (puzzle._thumb ? '<img src="' + puzzle._thumb + '" alt="The finished picture">' : '') +
+    '<h1>' + esc(puzzle.title) + '</h1>' +
+    '<p class="nojs-meta">' + n + '-piece jigsaw puzzle</p>' +
+    '<p>This puzzle plays in a web browser. You are looking at a preview, which cannot run it.</p>' +
+    '<h2>On iPhone or iPad</h2><ol>' +
+    '<li>Tap the Share button and choose <b>Save to Files</b>.</li>' +
+    '<li>' + where + '</li>' +
+    '<li>Tap <b>Open a shared puzzle</b> and pick this file from Files.</li></ol>' +
+    '<h2>On a computer or Android phone</h2>' +
+    '<p>Download the file and open it in Chrome, Safari, Edge or Firefox.</p>' +
+    '</div></div>';
+}
+const NOJS_CSS = 'html:not(.pw-js) #pw-app{display:none!important}html.pw-js #pw-nojs{display:none!important}' +
+  '.nojs{padding:24px 16px 40px;display:flex;justify-content:center}' +
+  '.nojs-card{width:min(460px,100%);display:flex;flex-direction:column;gap:12px}' +
+  '.nojs-brand{display:flex;align-items:center;gap:8px;font:800 1.1rem/1 var(--display)}' +
+  '.nojs-card img{width:100%;border-radius:10px;border:1px solid var(--line)}' +
+  '.nojs-card h1{font:800 1.7rem/1.1 var(--display);margin:4px 0 0;letter-spacing:-.01em}' +
+  '.nojs-card h2{font:800 1.05rem/1.2 var(--display);margin:10px 0 0}' +
+  '.nojs-card p,.nojs-card ol{margin:0}.nojs-card ol{padding-left:1.3em;display:flex;flex-direction:column;gap:6px}' +
+  '.nojs-meta{color:var(--muted);font-family:var(--mono);font-size:.85rem}.nojs-card a{color:inherit;font-weight:700}';
+
+function buildShareHtml(puzzle) {
+  const site = puzzle.site || ORIGIN || CONFIG.siteUrl || undefined;
+  const { _thumb, ...clean } = puzzle;
+  const data = { ...clean, site };
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  const sc = '<' + '/script>';
+  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
+    '<title>' + esc(puzzle.title) + ' · jigsaw puzzle</title>' + FONTS_LINK +
+    '<style id="pw-style">' + STYLE_TEXT + '</style><style>' + NOJS_CSS + '</style></head><body>' +
+    noScriptCard(puzzle, site) + PRISTINE_APP +
+    '<script id="puzzle-data" type="application/json">' + json + sc +
+    '<script id="pw-js">' + JS_TEXT + sc + '</body></html>\n';
+}
+const shareName = p => `${slug(p.title)}-${p.rows * p.cols}pc.html`;
+
+async function claudeCap(name) {
+  if (!window.claude || typeof window.claude.use !== 'function') return null;
+  try { return await Promise.race([window.claude.use(name), new Promise(r => setTimeout(() => r(null), 3000))]); } catch (e) { return null; }
+}
+async function savePuzzleFile(puzzle) {
+  const html = buildShareHtml(puzzle), filename = shareName(puzzle);
+  const dl = await claudeCap('downloads');
+  if (dl) {
+    try { await dl.save({ filename, data: new Blob([html], { type: 'text/html' }) }); toast('Puzzle file saved.'); }
+    catch (e) { if (e && e.code !== 'declined') toast('Could not save the file here (' + (e.code || 'error') + ').'); }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Saved ' + filename);
+}
+
+async function openPuzzleFile(file) {
+  try {
+    if (file.size > 30 * 1048576) throw new Error('That file is too large to be a puzzle.');
+    const text = await file.text(); let obj;
+    if (/^\s*\{/.test(text)) obj = JSON.parse(text);
+    else {
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      const el = doc.getElementById('puzzle-data'); if (!el) throw new Error('This file does not contain a Piecework puzzle.');
+      obj = JSON.parse(el.textContent);
+    }
+    const p = validatePuzzle(obj);
+    location.hash = 'play'; Player.open(p);
+  } catch (e) { toast(e.message || 'Could not open that file.'); }
+}
+
+/* =====================================================================
+   LIBRARY
+   ===================================================================== */
+let libItems = [];
+function libCard(item) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'card';
+  const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.src = item.thumb;
+  const meta = document.createElement('div'); meta.className = 'meta';
+  const t = document.createElement('b'); t.textContent = item.title;
+  const s = document.createElement('span'); s.textContent = item.by || '';
+  meta.append(t, s); b.append(img, meta);
+  b.onclick = () => chooseCount(item);
+  return b;
+}
+async function renderLibrary() {
+  const lib = $('pw-lib'); lib.textContent = '';
+  libItems = SAMPLES.map(s => ({ ...s, kind: 'sample', thumb: s.thumb || (s.thumb = thumbOf(sampleCanvas(s))) }));
+  libItems.forEach(it => lib.appendChild(libCard(it)));
+  if (!ON_WEB) { const n = document.createElement('p'); n.className = 'note'; n.textContent = 'Community puzzles appear here when Piecework runs on its own website. This preview shows the built-in samples.'; lib.appendChild(n); return; }
+  try {
+    const r = await fetch(CONFIG.api + '/library', { headers: { accept: 'application/json' } });
+    if (!r.ok) throw new Error();
+    const list = await r.json();
+    for (const it of (list.items || []).slice(0, 300)) {
+      if (!/^[\w-]{4,64}$/.test(it.id)) continue;
+      const item = { id: it.id, kind: 'community', title: String(it.title || 'Untitled').slice(0, 80), by: it.by ? 'by ' + String(it.by).slice(0, 40) : 'Community', n: it.n, thumb: CONFIG.api + '/thumbs/' + it.id };
+      libItems.push(item); lib.appendChild(libCard(item));
+    }
+  } catch (e) {
+    const n = document.createElement('p'); n.className = 'note'; n.textContent = 'The community library could not be reached right now. The samples above still work.'; lib.appendChild(n);
+  }
+}
+
+let countSel = { item: null, n: 48 };
+function chooseCount(item) {
+  countSel = { item, n: item.n || 48 };
+  $('pw-count-img').src = item.thumb; $('pw-count-h').textContent = item.title; $('pw-count-by').textContent = item.by || '';
+  const chips = $('pw-count-chips'); chips.textContent = '';
+  const counts = [...new Set([...CONFIG.counts.filter(c => c <= 300), item.n].filter(Boolean))].sort((a, b) => a - b);
+  for (const c of counts) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = c; b.setAttribute('aria-pressed', c === countSel.n); b.onclick = () => { countSel.n = c; [...chips.children].forEach(x => x.setAttribute('aria-pressed', x === b)); }; chips.appendChild(b); }
+  $('pw-count').hidden = false; $('pw-count-go').focus();
+}
+$('pw-count-close').onclick = () => $('pw-count').hidden = true;
+$('pw-count-go').onclick = async () => {
+  const { item, n } = countSel; $('pw-count').hidden = true;
+  try { await playLibraryItem(item, n); } catch (e) { toast(e.message || 'Could not open that puzzle.'); }
+};
+async function playLibraryItem(item, n) {
+  let src, base = null;
+  if (item.kind === 'sample') src = sampleCanvas(item);
+  else {
+    const r = await fetch(CONFIG.api + '/puzzles/' + item.id); if (!r.ok) throw new Error('That puzzle is no longer in the library.');
+    base = validatePuzzle(await r.json()); base.libId = item.id;
+    if (!n || base.rows * base.cols === n) { location.hash = 'p-' + item.id; return Player.open(base); }
+    src = await loadImg(base.image);
+  }
+  const pz = makePuzzle(src, n, item.title, hashStr(item.id + ':' + n), item.id + '-' + n);
+  if (item.kind !== 'sample') pz.libId = item.id;
+  location.hash = 'p-' + item.id;
+  Player.open(pz);
+}
+
+/* =====================================================================
+   CREATE
+   ===================================================================== */
+const CS = { img: null, name: '', n: 48, seed: 0, puzzle: null, cut: null, busy: 0 };
+function renderCountChips() {
+  const chips = $('pw-counts'); chips.textContent = '';
+  for (const c of CONFIG.counts) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = c; b.setAttribute('aria-pressed', c === CS.n);
+    b.onclick = () => { CS.n = c; [...chips.children].forEach(x => x.setAttribute('aria-pressed', x === b)); regenerate(); };
+    chips.appendChild(b);
+  }
+}
+function setCreateEnabled(on) { ['pw-reshape', 'pw-play-now', 'pw-save'].forEach(id => $(id).disabled = !on); }
+async function useImageFile(file) {
+  if (!file || !/^image\//.test(file.type)) { toast('Choose an image file (JPG, PNG or WebP).'); return; }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImg(url);
+    CS.img = img; CS.seed = randSeed(); CS.id = randId();
+    const t = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    $('pw-title').value = /^(img|dsc|pxl|photo|image)\s?\d/i.test(t) || !t ? 'My puzzle' : t.slice(0, 60);
+    go('create'); regenerate();
+  } catch (e) { toast(e.message); }
+}
+async function regenerate() {
+  if (!CS.img) return;
+  const token = ++CS.busy; setCreateEnabled(false);
+  $('pw-drop').hidden = true; $('pw-cutting').hidden = false; $('pw-cutting').textContent = 'Cutting pieces…';
+  await tick();
+  const pz = makePuzzle(CS.img, CS.n, $('pw-title').value.trim() || 'My puzzle', CS.seed, CS.id + '-' + CS.n + '-' + CS.seed.toString(36));
+  if (ORIGIN) pz.site = ORIGIN;
+  const img = await loadImg(pz.image);
+  const w = pz.cols * pz.pw, h = pz.rows * pz.ph, src = mk(w, h); src.getContext('2d').drawImage(img, 0, 0);
+  const cut = await cutPieces(src, pz, f => { if (token === CS.busy) $('pw-cutting').textContent = `Cutting pieces… ${Math.round(f * 100)}%`; });
+  if (token !== CS.busy) return;
+  pz._thumb = thumbOf(img, 480);
+  CS.puzzle = pz; CS.cut = cut;
+  const pv = $('pw-preview'); pv.width = w; pv.height = h; const x = pv.getContext('2d'); x.clearRect(0, 0, w, h);
+  for (const p of cut.pieces) x.drawImage(p.canvas, p.homeX, p.homeY);
+  pv.hidden = false; $('pw-cutting').hidden = true;
+  const bytes = new Blob([pz.image]).size + JS_TEXT.length + STYLE_TEXT.length + PRISTINE_APP.length;
+  $('pw-grid-info').textContent = `${pz.cols} × ${pz.rows} = ${pz.cols * pz.rows} pieces · each ${pz.pw}×${pz.ph}px`;
+  $('pw-size-info').textContent = `Puzzle file ≈ ${fmtSize(bytes)}. It is one web page: attach it to an email or message and the other person opens it in a browser to play.`;
+  setCreateEnabled(true);
+}
+$('pw-title').addEventListener('input', () => { if (CS.puzzle) CS.puzzle.title = $('pw-title').value.trim() || 'My puzzle'; });
+$('pw-reshape').onclick = () => { CS.seed = randSeed(); regenerate(); };
+$('pw-change').onclick = $('pw-pick').onclick = () => $('pw-file-img').click();
+$('pw-play-now').onclick = () => { if (!CS.puzzle) return; location.hash = 'play'; Player.open(CS.puzzle, CS.cut); };
+$('pw-save').onclick = () => CS.puzzle && savePuzzleFile(CS.puzzle);
+
+/* =====================================================================
+   SEND dialog, navigation, drag-and-drop, boot
+   ===================================================================== */
+$('pw-send-open').onclick = () => {
+  const p = Player.current; if (!p) return;
+  $('pw-send-link').hidden = !(p.libId && ORIGIN);
+  $('pw-send-size').textContent = 'File: ' + shareName(p) + ' · about ' + fmtSize(buildShareHtml(p).length);
+  $('pw-send').hidden = false;
+};
+$('pw-send-close').onclick = () => $('pw-send').hidden = true;
+$('pw-send-save').onclick = () => Player.current && savePuzzleFile(Player.current);
+$('pw-send-link').onclick = async () => {
+  const link = ORIGIN + '/#p-' + Player.current.libId;
+  try { await navigator.clipboard.writeText(link); toast('Link copied: ' + link); } catch (e) { toast(link, 8000); }
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('pw-send').hidden) $('pw-send').hidden = true; else if (!$('pw-count').hidden) $('pw-count').hidden = true; else if (!$('pw-play').hidden && !EMBED) history.length > 1 ? history.back() : go('home'); } });
+
+function go(view) {
+  $('pw-home').hidden = view !== 'home'; $('pw-create').hidden = view !== 'create';
+  if (view === 'create') renderCountChips();
+  const want = view === 'home' ? '' : view;
+  if (location.hash.slice(1) !== want) history.pushState(null, '', want ? '#' + want : location.pathname + location.search);
+  window.scrollTo(0, 0);
+}
+$('pw-home-link').onclick = () => { Player.close(); go('home'); };
+$('pw-nav-create').onclick = $('pw-hero-create').onclick = () => { go('create'); if (!CS.img) $('pw-file-img').click(); };
+$('pw-nav-open').onclick = $('pw-hero-open').onclick = () => $('pw-file-puzzle').click();
+$('pw-file-img').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) useImageFile(f); };
+$('pw-file-puzzle').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openPuzzleFile(f); };
+$('pw-back').onclick = () => { Player.close(); if (location.hash) history.back(); };
+
+window.addEventListener('hashchange', route);
+function route() {
+  if (EMBED) return;
+  const h = location.hash.slice(1);
+  if (h === 'play' || h.startsWith('p-')) {
+    if (!Player.current) {
+      const item = h.startsWith('p-') && (libItems.find(i => i.id === h.slice(2)) || (ON_WEB && /^[\w-]{4,64}$/.test(h.slice(2)) ? { id: h.slice(2), kind: 'community', title: 'Library puzzle' } : null));
+      if (item) playLibraryItem(item, item.kind === 'sample' ? item.n : 0).catch(e => { toast(e.message); go('home'); });
+      else go('home');
+    }
+    return;
+  }
+  if (!$('pw-play').hidden) Player.close();
+  $('pw-home').hidden = h === 'create'; $('pw-create').hidden = h !== 'create';
+  if (h === 'create') renderCountChips();
+}
+
+let dragDepth = 0;
+document.addEventListener('dragenter', e => { if (EMBED || ![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); dragDepth++; $('pw-dropcover').hidden = false; });
+document.addEventListener('dragover', e => { if (!EMBED && [...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+document.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('pw-dropcover').hidden = true; } });
+document.addEventListener('drop', e => {
+  if (EMBED) return; e.preventDefault(); dragDepth = 0; $('pw-dropcover').hidden = true;
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  if (/^image\//.test(f.type)) { Player.close(); useImageFile(f); }
+  else openPuzzleFile(f);
+});
+
+/* boot */
+let EMBED = null;
+const dataEl = document.getElementById('puzzle-data');
+if (dataEl) {
+  try {
+    EMBED = validatePuzzle(JSON.parse(dataEl.textContent));
+    document.documentElement.classList.add('embedded');
+    if (EMBED.site) { $('pw-own').href = EMBED.site; $('pw-own').hidden = false; }
+    Player.open(EMBED);
+  } catch (e) { document.body.insertAdjacentHTML('afterbegin', '<p class="err" style="padding:16px">This puzzle file is damaged and cannot be opened.</p>'); }
+} else {
+  renderCountChips();
+  renderLibrary().then(route);
+}
+window.Piecework = { makePuzzle, cutPieces, planGrid, validatePuzzle, buildShareHtml, Player, SAMPLES, sampleCanvas };
+})();
+</script>
